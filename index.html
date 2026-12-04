@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101a27">
+  <title>Pinpoint — World Guess</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #101a27;
+      color: #f3f6fa;
+      font-synthesis: none;
+    }
+    * { box-sizing: border-box; }
+    body {
+      min-height: 100vh;
+      margin: 0;
+      padding: 38px 20px 48px;
+      background: radial-gradient(ellipse at 50% 0%, #1b2b3c 0, #101a27 60%);
+    }
+    .shell { width: min(100%, 1040px); margin: 0 auto; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 34px; }
+    .brand { display: flex; align-items: center; gap: 11px; font-size: 15px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
+    .brand-mark { display: grid; width: 35px; height: 35px; place-items: center; border: 1px solid #38516a; border-radius: 12px; background: #1b2b3c; color: #62dfb5; font-size: 20px; }
+    .round { display: flex; align-items: center; gap: 13px; color: #a7b6c7; font-size: 12px; font-weight: 700; letter-spacing: .06em; }
+    .score-pill { padding: 8px 11px; border: 1px solid #304357; border-radius: 999px; background: #182637; color: #62dfb5; letter-spacing: 0; }
+    main { display: grid; gap: 20px; }
+    .intro { text-align: center; }
+    .eyebrow { margin: 0 0 10px; color: #62dfb5; font-size: 12px; font-weight: 750; letter-spacing: .16em; text-transform: uppercase; }
+    h1 { margin: 0; font-size: clamp(29px, 5vw, 46px); line-height: 1.1; letter-spacing: -.04em; }
+    .instructions { margin: 12px 0 0; color: #a7b6c7; font-size: 15px; }
+    .prompt {
+      display: flex; align-items: center; justify-content: center; gap: 13px;
+      width: fit-content; max-width: 100%; margin: 22px auto 0; padding: 12px 18px;
+      border: 1px solid #304357; border-radius: 14px; background: #182637;
+    }
+    .prompt-icon { display: grid; width: 34px; height: 34px; flex: 0 0 auto; place-items: center; border-radius: 10px; background: #263c4d; font-size: 18px; }
+    .prompt-label { display: block; margin-bottom: 2px; color: #9fb0c2; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-align: left; text-transform: uppercase; }
+    .prompt strong { font-size: 17px; }
+    .map-frame { overflow: hidden; border: 1px solid #35485b; border-radius: 18px; background: #142333; box-shadow: 0 22px 65px #070d1580; }
+    .map-top { display: flex; justify-content: space-between; align-items: center; padding: 13px 17px; border-bottom: 1px solid #2b3d50; color: #a7b6c7; font-size: 12px; }
+    .map-top span:last-child { color: #71859a; }
+    #map { width: 100%; height: clamp(320px, 52vw, 510px); background: #dce5e8; cursor: crosshair; }
+    .leaflet-container { font: inherit; }
+    .leaflet-control-attribution { font-size: 10px !important; }
+    .feedback { min-height: 81px; display: flex; justify-content: center; align-items: center; padding: 16px 18px; text-align: center; }
+    .feedback-placeholder { color: #8092a4; font-size: 14px; }
+    .result { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 9px 22px; }
+    .result-title { width: 100%; margin-bottom: -2px; color: #62dfb5; font-size: 12px; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; }
+    .result-item { color: #a7b6c7; font-size: 14px; }
+    .result-item strong { color: #f3f6fa; font-size: 16px; }
+    .result-item.points strong { color: #62dfb5; }
+    .next-round {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      margin-top: 13px; padding: 11px 16px; border: 0; border-radius: 10px;
+      background: #62dfb5; color: #10241f; font: inherit; font-size: 14px; font-weight: 750;
+      cursor: pointer;
+    }
+    .next-round:hover { background: #80edc9; }
+    .next-round:focus-visible { outline: 3px solid #f3f6fa; outline-offset: 3px; }
+    footer { margin-top: 18px; color: #71859a; font-size: 11px; text-align: center; }
+    @media (max-width: 560px) {
+      body { padding: 22px 12px 30px; }
+      header { margin-bottom: 26px; }
+      .map-top { padding: 11px 12px; font-size: 11px; }
+      #map { height: min(62vh, 430px); min-height: 320px; }
+      .result { gap: 8px 14px; }
+      .result-item { font-size: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header>
+      <div class="brand"><span class="brand-mark" aria-hidden="true">⌖</span> Pinpoint</div>
+      <div class="round" aria-live="polite"><span>ROUND <span id="round-number">1</span> OF 5</span><span class="score-pill">SCORE <span id="total-score">0</span></span></div>
+    </header>
+
+    <main>
+      <section class="intro" aria-labelledby="page-title">
+        <p class="eyebrow">Five places. Five guesses.</p>
+        <h1 id="page-title">Where in the world?</h1>
+        <p class="instructions">Click the map where you think the place is.</p>
+        <div class="prompt">
+          <span id="place-icon" class="prompt-icon" aria-hidden="true">🏙️</span>
+          <div><span id="place-kind" class="prompt-label">Find this city</span><strong id="place-name">Loading place…</strong></div>
+        </div>
+      </section>
+
+      <section class="map-frame" aria-label="Guessing map">
+        <div class="map-top"><span>WORLD MAP</span><span>Click anywhere to place your guess</span></div>
+        <div id="map" role="application" aria-label="Interactive world map. Click to guess the location."></div>
+        <div id="feedback" class="feedback" aria-live="polite"><span class="feedback-placeholder">Your result will appear here after your guess.</span></div>
+      </section>
+    </main>
+    <footer>Map data and tiles © OpenStreetMap contributors. Scores reward closer guesses.</footer>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script>
+    (() => {
+      const feedback = document.getElementById('feedback');
+      const placeName = document.getElementById('place-name');
+      const placeKind = document.getElementById('place-kind');
+      const placeIcon = document.getElementById('place-icon');
+      const roundNumber = document.getElementById('round-number');
+      const totalScore = document.getElementById('total-score');
+      const places = [
+        { name: 'Cairo, Egypt', kind: 'city', lat: 30.0444, lon: 31.2357 },
+        { name: 'Tokyo, Japan', kind: 'city', lat: 35.6762, lon: 139.6503 },
+        { name: 'Rio de Janeiro, Brazil', kind: 'city', lat: -22.9068, lon: -43.1729 },
+        { name: 'Reykjavík, Iceland', kind: 'city', lat: 64.1466, lon: -21.9426 },
+        { name: 'Nairobi, Kenya', kind: 'city', lat: -1.2921, lon: 36.8219 },
+        { name: 'Vancouver, Canada', kind: 'city', lat: 49.2827, lon: -123.1207 },
+        { name: 'Istanbul, Türkiye', kind: 'city', lat: 41.0082, lon: 28.9784 },
+        { name: 'Sydney, Australia', kind: 'city', lat: -33.8688, lon: 151.2093 },
+        { name: 'Machu Picchu, Peru', kind: 'landmark', lat: -13.1631, lon: -72.5450 },
+        { name: 'Eiffel Tower, France', kind: 'landmark', lat: 48.8584, lon: 2.2945 },
+        { name: 'Taj Mahal, India', kind: 'landmark', lat: 27.1751, lon: 78.0421 },
+        { name: 'Great Wall at Mutianyu, China', kind: 'landmark', lat: 40.4319, lon: 116.5704 },
+        { name: 'Christ the Redeemer, Brazil', kind: 'landmark', lat: -22.9519, lon: -43.2105 },
+        { name: 'Petra, Jordan', kind: 'landmark', lat: 30.3285, lon: 35.4444 },
+        { name: 'Angkor Wat, Cambodia', kind: 'landmark', lat: 13.4125, lon: 103.8670 },
+        { name: 'Statue of Liberty, United States', kind: 'landmark', lat: 40.6892, lon: -74.0445 },
+        { name: 'Mount Kilimanjaro, Tanzania', kind: 'landmark', lat: -3.0674, lon: 37.3556 },
+        { name: 'Chichén Itzá, Mexico', kind: 'landmark', lat: 20.6843, lon: -88.5678 },
+        { name: 'Burj Khalifa, United Arab Emirates', kind: 'landmark', lat: 25.1972, lon: 55.2744 },
+        { name: 'Colosseum, Italy', kind: 'landmark', lat: 41.8902, lon: 12.4922 }
+      ];
+      for (let i = places.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [places[i], places[j]] = [places[j], places[i]];
+      }
+      const rounds = places.slice(0, 5);
+      let roundIndex = 0;
+      let score = 0;
+      let answered = false;
+      const map = L.map('map', { minZoom: 2, maxZoom: 7, worldCopyJump: true, zoomControl: true }).setView([20, 0], 2);
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+      }).addTo(map);
+      const roundLayers = L.layerGroup().addTo(map);
+
+      function showRound() {
+        const target = rounds[roundIndex];
+        roundNumber.textContent = String(roundIndex + 1);
+        totalScore.textContent = score.toLocaleString();
+        placeName.textContent = target.name;
+        placeKind.textContent = target.kind === 'city' ? 'Find this city' : 'Find this landmark';
+        placeIcon.textContent = target.kind === 'city' ? '🏙️' : '🗺️';
+        map.getContainer().setAttribute('aria-label', `Interactive world map. Click to guess where ${target.name} is.`);
+        feedback.innerHTML = '<span class="feedback-placeholder">Your result will appear here after your guess.</span>';
+        answered = false;
+      }
+
+      function distanceKm(a, b) {
+        const rad = value => value * Math.PI / 180;
+        const dLat = rad(b.lat - a.lat);
+        const dLon = rad(b.lon - a.lon);
+        const lat1 = rad(a.lat);
+        const lat2 = rad(b.lat);
+        const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
+        return 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+      }
+
+      function makeGuess(event) {
+        if (answered) return;
+        const target = rounds[roundIndex];
+        const guess = { lat: event.latlng.lat, lon: event.latlng.lng };
+        const distance = distanceKm(guess, { lat: target.lat, lon: target.lon });
+        const points = Math.max(0, Math.round(5000 * (1 - distance / 12000)));
+        const guessLatLng = [guess.lat, guess.lon];
+        const targetLatLng = [target.lat, target.lon];
+        roundLayers.clearLayers();
+        L.polyline([guessLatLng, targetLatLng], { color: '#243748', weight: 3, dashArray: '7 8', opacity: .8, interactive: false }).addTo(roundLayers);
+        L.circleMarker(guessLatLng, { radius: 8, color: '#fff1ca', weight: 2, fillColor: '#f5b84b', fillOpacity: 1 }).addTo(roundLayers).bindTooltip('Your guess');
+        L.circleMarker(targetLatLng, { radius: 9, color: '#d3fff0', weight: 2, fillColor: '#16a875', fillOpacity: 1 }).addTo(roundLayers).bindTooltip(target.name);
+        answered = true;
+        score += points;
+        totalScore.textContent = score.toLocaleString();
+        const isLastRound = roundIndex === rounds.length - 1;
+        const nextAction = isLastRound
+          ? '<div class="result-title">Five rounds complete!</div>'
+          : '<button class="next-round" type="button">Next round <span aria-hidden="true">→</span></button>';
+        feedback.innerHTML = `<div><div class="result"><div class="result-title">${isLastRound ? 'Five rounds complete!' : 'Nice guess!'}</div><span class="result-item">Correct spot: <strong>${target.name}</strong></span><span class="result-item">Away by: <strong>${Math.round(distance).toLocaleString()} km</strong></span><span class="result-item points">Round points: <strong>${points.toLocaleString()}</strong></span><span class="result-item points">Total score: <strong>${score.toLocaleString()}</strong></span></div>${isLastRound ? '' : nextAction}</div>`;
+        const nextButton = feedback.querySelector('.next-round');
+        if (nextButton) nextButton.addEventListener('click', nextRound, { once: true });
+      }
+
+      function nextRound() {
+        if (!answered || roundIndex >= rounds.length - 1) return;
+        roundIndex += 1;
+        roundLayers.clearLayers();
+        map.setView([20, 0], 2);
+        showRound();
+      }
+
+      showRound();
+      map.on('click', makeGuess);
+    })();
+  </script>
+</body>
+</html>
