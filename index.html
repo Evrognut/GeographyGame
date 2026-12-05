@@ -53,14 +53,14 @@
     .result-item { color: #a7b6c7; font-size: 14px; }
     .result-item strong { color: #f3f6fa; font-size: 16px; }
     .result-item.points strong { color: #62dfb5; }
-    .next-round {
+    .next-round, .play-again {
       display: inline-flex; align-items: center; justify-content: center; gap: 8px;
       margin-top: 13px; padding: 11px 16px; border: 0; border-radius: 10px;
       background: #62dfb5; color: #10241f; font: inherit; font-size: 14px; font-weight: 750;
       cursor: pointer;
     }
-    .next-round:hover { background: #80edc9; }
-    .next-round:focus-visible { outline: 3px solid #f3f6fa; outline-offset: 3px; }
+    .next-round:hover, .play-again:hover { background: #80edc9; }
+    .next-round:focus-visible, .play-again:focus-visible { outline: 3px solid #f3f6fa; outline-offset: 3px; }
     footer { margin-top: 18px; color: #71859a; font-size: 11px; text-align: center; }
     @media (max-width: 560px) {
       body { padding: 22px 12px 30px; }
@@ -130,11 +130,17 @@
         { name: 'Burj Khalifa, United Arab Emirates', kind: 'landmark', lat: 25.1972, lon: 55.2744 },
         { name: 'Colosseum, Italy', kind: 'landmark', lat: 41.8902, lon: 12.4922 }
       ];
-      for (let i = places.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [places[i], places[j]] = [places[j], places[i]];
+      const CLOSE_GUESS_DISTANCE_KM = 100;
+      const CLOSE_GUESS_BONUS = 500;
+      function chooseRounds() {
+        const shuffledPlaces = [...places];
+        for (let i = shuffledPlaces.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [shuffledPlaces[i], shuffledPlaces[j]] = [shuffledPlaces[j], shuffledPlaces[i]];
+        }
+        return shuffledPlaces.slice(0, 5);
       }
-      const rounds = places.slice(0, 5);
+      let rounds = chooseRounds();
       let roundIndex = 0;
       let score = 0;
       let answered = false;
@@ -173,6 +179,7 @@
         const guess = { lat: event.latlng.lat, lon: event.latlng.lng };
         const distance = distanceKm(guess, { lat: target.lat, lon: target.lon });
         const points = Math.max(0, Math.round(5000 * (1 - distance / 12000)));
+        const closeGuessBonus = distance <= CLOSE_GUESS_DISTANCE_KM ? CLOSE_GUESS_BONUS : 0;
         const guessLatLng = [guess.lat, guess.lon];
         const targetLatLng = [target.lat, target.lon];
         roundLayers.clearLayers();
@@ -180,20 +187,34 @@
         L.circleMarker(guessLatLng, { radius: 8, color: '#fff1ca', weight: 2, fillColor: '#f5b84b', fillOpacity: 1 }).addTo(roundLayers).bindTooltip('Your guess');
         L.circleMarker(targetLatLng, { radius: 9, color: '#d3fff0', weight: 2, fillColor: '#16a875', fillOpacity: 1 }).addTo(roundLayers).bindTooltip(target.name);
         answered = true;
-        score += points;
+        score += points + closeGuessBonus;
         totalScore.textContent = score.toLocaleString();
         const isLastRound = roundIndex === rounds.length - 1;
         const nextAction = isLastRound
-          ? '<div class="result-title">Five rounds complete!</div>'
+          ? '<button class="play-again" type="button">Play again <span aria-hidden="true">↻</span></button>'
           : '<button class="next-round" type="button">Next round <span aria-hidden="true">→</span></button>';
-        feedback.innerHTML = `<div><div class="result"><div class="result-title">${isLastRound ? 'Five rounds complete!' : 'Nice guess!'}</div><span class="result-item">Correct spot: <strong>${target.name}</strong></span><span class="result-item">Away by: <strong>${Math.round(distance).toLocaleString()} km</strong></span><span class="result-item points">Round points: <strong>${points.toLocaleString()}</strong></span><span class="result-item points">Total score: <strong>${score.toLocaleString()}</strong></span></div>${isLastRound ? '' : nextAction}</div>`;
+        const bonusFeedback = closeGuessBonus
+          ? `<span class="result-item points">Close guess bonus: <strong>+${closeGuessBonus.toLocaleString()}</strong></span>`
+          : '';
+        feedback.innerHTML = `<div><div class="result"><div class="result-title">${isLastRound ? 'Five rounds complete!' : 'Nice guess!'}</div><span class="result-item">Correct spot: <strong>${target.name}</strong></span><span class="result-item">Away by: <strong>${Math.round(distance).toLocaleString()} km</strong></span><span class="result-item points">Round points: <strong>${points.toLocaleString()}</strong></span>${bonusFeedback}<span class="result-item points">${isLastRound ? 'Final score' : 'Total score'}: <strong>${score.toLocaleString()}</strong></span></div>${nextAction}</div>`;
         const nextButton = feedback.querySelector('.next-round');
         if (nextButton) nextButton.addEventListener('click', nextRound, { once: true });
+        const playAgainButton = feedback.querySelector('.play-again');
+        if (playAgainButton) playAgainButton.addEventListener('click', restartGame, { once: true });
       }
 
       function nextRound() {
         if (!answered || roundIndex >= rounds.length - 1) return;
         roundIndex += 1;
+        roundLayers.clearLayers();
+        map.setView([20, 0], 2);
+        showRound();
+      }
+
+      function restartGame() {
+        rounds = chooseRounds();
+        roundIndex = 0;
+        score = 0;
         roundLayers.clearLayers();
         map.setView([20, 0], 2);
         showRound();
